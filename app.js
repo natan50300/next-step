@@ -1,6 +1,6 @@
 import { calendarFile, dayKey, daysBetween, dueReminders, isDone, nextStep, ordered, reveal, TILES } from "./logic.js";
 import { COUNT, scene, sceneName } from "./scenes.js";
-import { any, DONE, FINISH, MORNING, ofDay } from "./words.js";
+import { any, DONE, FINISH, MORNING, ofDay, QUOTES } from "./words.js";
 
 const KEY = "next-step.v1";
 const $ = (s, el = document) => el.querySelector(s);
@@ -58,6 +58,8 @@ function progress(t) {
   return `<div class="steps-bar" role="img" aria-label="${n} מתוך ${t.steps.length} צעדים">${t.steps.map((s) => `<i class="${s.done ? "on" : ""}"></i>`).join("")}</div>`;
 }
 
+/** A picture with its sentence. n counts the pictures from the first one, so a picture that returns gets a new sentence. */
+const poster = (i, n) => `<div class="poster">${scene(i)}<p>${QUOTES[n % QUOTES.length]}</p></div>`;
 const ORDER = [2, 5, 0, 4, 1, 3]; // which piece of the picture opens first
 function picture() {
   const left = TILES - state.open;
@@ -65,7 +67,7 @@ function picture() {
     const at = ORDER.indexOf(i);
     return `<div class="tile ${at < state.open ? (at === newTile ? "opening" : "open") : ""}">${icon("spark")}</div>`;
   }).join("");
-  return `<section class="picture" aria-label="התמונה המוסתרת">${scene(state.scene)}<div class="tiles">${tiles}</div>
+  return `<section class="picture" aria-label="התמונה המוסתרת">${poster(state.scene, state.album.length)}<div class="tiles">${tiles}</div>
     <p class="left">${!state.open ? "כל צעד חושף חלק מהתמונה" : left === 1 ? "עוד צעד אחד והתמונה שלך" : `עוד ${left} צעדים והתמונה שלך`}</p></section>`;
 }
 function greeting() {
@@ -112,7 +114,7 @@ const VIEWS = {
   album() {
     return `<header><h1>הגלריה שלי</h1><p class="line">${state.album.length ? "כל תמונה כאן היא שישה צעדים שעשית." : "כאן יישמרו התמונות שתגלי."}</p></header>
       <div class="album"><figure class="hidden-one">${scene(state.scene)}<div>${icon("spark")}<b>${state.open} מתוך ${TILES}</b></div></figure>
-      ${state.album.map((a) => `<figure>${scene(a.scene)}<figcaption><b>${sceneName(a.scene)}</b><small>${shortDate(a.day)}</small></figcaption></figure>`).join("")}</div>`;
+      ${state.album.map((a, i) => `<figure>${poster(a.scene, state.album.length - 1 - i)}<figcaption><b>${sceneName(a.scene)}</b><small>${shortDate(a.day)}</small></figcaption></figure>`).join("")}</div>`;
   },
 };
 function render() {
@@ -155,7 +157,7 @@ function complete(t, step) {
 function party(i) {
   const el = $("#party"), colors = ["#E0457F", "#FFB347", "#8E62C4", "#FF8FB3", "#4FBFC9"];
   const bits = Array.from({ length: 36 }, (_, n) => `<i style="left:${Math.random() * 100}%;background:${colors[n % 5]};animation-delay:${Math.random() * 0.7}s;--turn:${Math.random() * 720}deg"></i>`).join("");
-  el.innerHTML = `<div class="bits">${bits}</div><div class="win" role="dialog" aria-modal="true" aria-label="התמונה נחשפה">${scene(i)}<h2>גילית: ${sceneName(i)}</h2><p>${any(FINISH)}</p><button class="big" type="button">לתמונה הבאה</button></div>`;
+  el.innerHTML = `<div class="bits">${bits}</div><div class="win" role="dialog" aria-modal="true" aria-label="התמונה נחשפה">${poster(i, state.album.length - 1)}<h2>גילית: ${sceneName(i)}</h2><p>${any(FINISH)}</p><button class="big" type="button">לתמונה הבאה</button></div>`;
   el.hidden = false;
   $("button", el).onclick = () => { el.hidden = true; el.innerHTML = ""; };
   $("button", el).focus({ preventScroll: true });
