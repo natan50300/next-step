@@ -1,5 +1,5 @@
 import { calendarFile, dayKey, daysBetween, dueReminders, isDone, nextStep, ordered, reveal, TILES } from "./logic.js";
-import { COUNT, scene, sceneName } from "./scenes.js";
+import { COUNT, scene, sceneName, sceneUrl } from "./scenes.js";
 import { any, DONE, FINISH, MORNING, ofDay, QUOTES } from "./words.js";
 
 const KEY = "next-step.v1";
@@ -125,6 +125,7 @@ function render() {
   $("#nav").innerHTML = [["today", "היום"], ["tasks", "משימות"], ["album", "גלריה"]]
     .map(([id, label]) => `<button data-do="tab" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ""}>${icon(id)}${label}</button>`).join("");
   newTile = -1;
+  new Image().src = sceneUrl((state.scene + 1) % COUNT); // the next picture is ready when it is needed
 }
 function toast(text, undo) {
   clearTimeout(toastTimer);
