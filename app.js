@@ -12,6 +12,7 @@ function load() {
   try { return { ...fresh(), ...JSON.parse(localStorage.getItem(KEY)) }; } catch { return fresh(); }
 }
 let state = load(), tab = "today", draft = null, newTile = -1, toastTimer;
+let month = today().slice(0, 7), picked = today(); // the month and day open in the calendar
 function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
@@ -25,6 +26,9 @@ function save() {
 const ICONS = {
   today: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M18.5 5.5l-1.4 1.4M6.9 17.1l-1.4 1.4"/>',
   tasks: '<path d="M10 6h10M10 12h10M10 18h10M3.6 6l1.2 1.2L7 5M3.6 12l1.2 1.2L7 11M3.6 18l1.2 1.2L7 17"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="8.5" cy="14.5" r=".6"/><circle cx="12" cy="14.5" r=".6"/><circle cx="15.5" cy="14.5" r=".6"/>',
+  next: '<path d="M15 5.5L8.5 12l6.5 6.5"/>',
+  prev: '<path d="M9 5.5l6.5 6.5L9 18.5"/>',
   album: '<rect x="3" y="4" width="18" height="16" rx="3.5"/><circle cx="8.6" cy="9.4" r="1.7"/><path d="M3.6 17.5l5-4.6 3.4 3 3.6-3.8 5 4.9"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   check: '<path d="M5 12.6l4.6 4.6L19 7.4"/>',
@@ -96,6 +100,30 @@ function card(t) {
   return `<article class="card ${isDone(t) ? "finished" : ""}"><button class="top" data-do="edit" data-id="${t.id}"><h2>${html(t.title)}</h2><div class="chips">${chips(t)}</div></button>${progress(t)}
     ${steps.map((s) => `<button class="step ${s.done ? "on" : ""}" role="checkbox" aria-checked="${!!s.done}" data-do="toggle" data-id="${t.id}" data-step="${s.id}"><i>${icon("check")}</i><span>${html(s.title)}</span></button>`).join("")}</article>`;
 }
+/** The tasks that belong to a day: their date is that day, or their reminder is set for it. */
+const onDay = (key) => state.tasks.filter((t) => t.due === key || (t.remind && !t.remind.daily && t.remind.date === key))
+  .sort((a, b) => isDone(a) - isDone(b) || b.priority - a.priority);
+function monthGrid() {
+  const [y, m] = month.split("-").map(Number), first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate();
+  const cells = Array.from({ length: first.getDay() }, () => "<span></span>"); // the week starts on Sunday
+  for (let d = 1; d <= days; d++) {
+    const key = `${month}-${String(d).padStart(2, "0")}`, list = onDay(key), open = list.filter((t) => !isDone(t));
+    const marks = open.slice(0, 3).map((t) => `<i class="p${t.priority}"></i>`).join("") || (list.length ? '<i class="ok"></i>' : "");
+    const cls = [key === today() && "now", key === picked && "picked", key < today() && "past", open.length && "busy"].filter(Boolean).join(" ");
+    cells.push(`<button class="${cls}" data-do="day" data-day="${key}" aria-label="${shortDate(key)}${list.length ? `, ${open.length ? `${open.length} משימות` : "הכול עשוי"}` : ""}"${key === picked ? ' aria-pressed="true"' : ""}><b>${d}</b><span>${marks}</span></button>`);
+  }
+  return cells.join("");
+}
+function dayList() {
+  const list = onDay(picked), past = picked < today();
+  const title = daysBetween(today(), picked) >= 0 && daysBetween(today(), picked) < 7 ? `${dateWords(picked)}, ${shortDate(picked)}` : new Date(`${picked}T12:00:00`).toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "long" });
+  const items = list.map((t) => {
+    const s = nextStep(t), done = isDone(t);
+    return `<li class="${done ? "finished" : ""}"><button data-do="edit" data-id="${t.id}"><span class="dot p${t.priority}">${icon(done ? "check" : "flag" + t.priority)}</span><span><b>${html(t.title)}</b><small>${done ? "עשית את זה" : s ? `הצעד הבא: ${html(s.title)}` : t.due === picked ? "תאריך היעד" : `תזכורת ב-${html(t.remind.time)}`}</small></span></button></li>`;
+  }).join("");
+  return `<h3>${title}</h3>${list.length ? `<ol class="after">${items}</ol>` : `<p class="line free">${past ? "לא היה כאן כלום." : "יום פנוי. אפשר לשים בו משהו."}</p>`}
+    ${past ? "" : `<button class="soft add-day" data-do="add" data-day="${picked}">${icon("plus")}משימה ליום הזה</button>`}`;
+}
 const VIEWS = {
   today() {
     const list = ordered(state.tasks, today());
@@ -111,6 +139,13 @@ const VIEWS = {
       ${open.length ? `<p class="line">מסודרות לפי מה שכדאי קודם.</p>${open.map(card).join("")}` : empty("אין משימות פתוחות", "כשמשהו יצוץ, כותבים אותו כאן ומפנים את הראש.")}
       ${done.length ? `<details><summary>דברים שכבר עשית (${done.length})</summary>${done.map(card).join("")}</details>` : ""}`;
   },
+  calendar() {
+    const [y, m] = month.split("-").map(Number);
+    const name = new Date(y, m - 1, 15).toLocaleDateString("he-IL", { month: "long", year: "numeric" });
+    return `<header class="row"><h1>לוח שנה</h1>${month !== today().slice(0, 7) || picked !== today() ? '<button class="soft back-today" data-do="month" data-to="now">היום</button>' : ""}</header>
+      <section class="cal"><div class="row month"><button class="round" data-do="month" data-to="-1" aria-label="החודש הקודם">${icon("prev")}</button><h2>${name}</h2><button class="round" data-do="month" data-to="1" aria-label="החודש הבא">${icon("next")}</button></div>
+      <div class="week" aria-hidden="true">${["א", "ב", "ג", "ד", "ה", "ו", "ש"].map((d) => `<span>${d}</span>`).join("")}</div><div class="days">${monthGrid()}</div></section>${dayList()}`;
+  },
   album() {
     return `<header><h1>הגלריה שלי</h1><p class="line">${state.album.length ? "כל תמונה כאן היא שישה צעדים שעשית." : "כאן יישמרו התמונות שתגלי."}</p></header>
       <div class="album"><figure class="hidden-one">${scene(state.scene)}<div>${icon("spark")}<b>${state.open} מתוך ${TILES}</b></div></figure>
@@ -122,7 +157,7 @@ function render() {
   main.innerHTML = VIEWS[tab]();
   main.dataset.tab = tab;
   main.classList.toggle("enter", moved);
-  $("#nav").innerHTML = [["today", "היום"], ["tasks", "משימות"], ["album", "גלריה"]]
+  $("#nav").innerHTML = [["today", "היום"], ["tasks", "משימות"], ["calendar", "לוח שנה"], ["album", "גלריה"]]
     .map(([id, label]) => `<button data-do="tab" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ""}>${icon(id)}${label}</button>`).join("");
   newTile = -1;
   new Image().src = sceneUrl((state.scene + 1) % COUNT); // the next picture is ready when it is needed
@@ -166,8 +201,8 @@ function party(i) {
 
 // ---- add and edit
 const sheet = $("#sheet");
-function openSheet(t) {
-  draft = t ? structuredClone(t) : { id: newId(), title: "", priority: 2, due: "", created: today(), steps: [], done: false, isNew: true };
+function openSheet(t, due = "") {
+  draft = t ? structuredClone(t) : { id: newId(), title: "", priority: 2, due, created: today(), steps: [], done: false, isNew: true };
   drawSheet();
   sheet.showModal();
   sheet.scrollTop = 0;
@@ -304,7 +339,15 @@ sheet.addEventListener("submit", (e) => {
 const find = (id) => state.tasks.find((t) => t.id === id);
 const ACTIONS = {
   tab: (d) => { tab = d.tab; render(); scrollTo(0, 0); },
-  add: () => openSheet(),
+  add: (d) => openSheet(null, d.day),
+  day: (d) => { picked = d.day; render(); },
+  month: (d) => {
+    if (d.to === "now") { month = today().slice(0, 7); picked = today(); return render(); }
+    const [y, m] = month.split("-").map(Number), at = new Date(y, m - 1 + Number(d.to), 1);
+    month = dayKey(at).slice(0, 7);
+    picked = month === today().slice(0, 7) ? today() : dayKey(at);
+    render();
+  },
   edit: (d) => openSheet(find(d.id)),
   done: (d) => { const t = find(d.id); complete(t, nextStep(t)); },
   later: (d) => {
