@@ -1,4 +1,5 @@
 import { calendarFile, dayKey, daysBetween, dueReminders, isDone, nextStep, ordered, reveal, TILES } from "./logic.js";
+import { medicines } from "./meds.js";
 import { COUNT, scene, sceneName, sceneUrl } from "./scenes.js";
 import { any, DONE, FINISH, MORNING, ofDay, QUOTES } from "./words.js";
 
@@ -7,7 +8,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const html = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const today = () => dayKey(new Date());
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const fresh = () => ({ tasks: [], scene: 0, open: 0, album: [] });
+const fresh = () => ({ tasks: [], scene: 0, open: 0, album: [], meds: [], people: ["אביגיל"] });
 function load() {
   try { return { ...fresh(), ...JSON.parse(localStorage.getItem(KEY)) }; } catch { return fresh(); }
 }
@@ -37,6 +38,8 @@ const ICONS = {
   up: '<path d="M12 19V5.5M6 11l6-6 6 6"/>',
   date: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7"/>',
+  meds: '<path d="M10.4 20.4a4.8 4.8 0 0 1-6.8-6.8l10-10a4.8 4.8 0 0 1 6.8 6.8zM8.6 8.6l6.8 6.8"/>',
+  camera: '<path d="M4 8h3l1.6-2.5h6.8L17 8h3a1 1 0 0 1 1 1v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.4"/>',
   spark: '<path d="M12 4.5c1.6 3.6 3.9 5.9 7.5 7.5-3.6 1.6-5.9 3.9-7.5 7.5-1.6-3.6-3.9-5.9-7.5-7.5 3.6-1.6 5.9-3.9 7.5-7.5z"/>',
   flag3: '<path d="M6 21V4M6 4.8h12l-2.6 4 2.6 4H6"/>',
   flag2: '<path d="M12 4.2l2.3 4.9 5.3.7-3.9 3.7 1 5.3-4.7-2.6-4.7 2.6 1-5.3-3.9-3.7 5.3-.7z"/>',
@@ -128,7 +131,7 @@ const VIEWS = {
   today() {
     const list = ordered(state.tasks, today());
     return `<header><p class="day">${new Date().toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "long" })}</p>
-      <h1>${greeting()}, <b>אביגיל</b></h1><p class="line">${ofDay(MORNING, today())}</p></header>${picture()}
+      <h1>${greeting()}, <b>אביגיל</b></h1><p class="line">${ofDay(MORNING, today())}</p></header>${picture()}${meds.notice()}
       ${list.length ? focusCard(list) + afterList(list)
     : state.tasks.length ? empty("הכול עשוי. איזה כיף", "אפשר לנוח, או להוסיף משהו חדש.")
       : empty("מה יושב לך על הראש?", "כותבים משימה, מחלקים אותה לצעדים קטנים, וכאן תראי מה עכשיו.")}`;
@@ -152,12 +155,16 @@ const VIEWS = {
       ${state.album.map((a, i) => `<figure>${poster(a.scene, state.album.length - 1 - i)}<figcaption><b>${sceneName(a.scene)}</b><small>${shortDate(a.day)}</small></figcaption></figure>`).join("")}</div>`;
   },
 };
+// ---- medicines (the screens are in meds.js)
+const meds = medicines({ state: () => state, save, render, toast, undoable, icon, html, today, newId, sheet: $("#sheet") });
+VIEWS.meds = meds.view;
+
 function render() {
   const main = $("#main"), moved = main.dataset.tab !== tab;
   main.innerHTML = VIEWS[tab]();
   main.dataset.tab = tab;
   main.classList.toggle("enter", moved);
-  $("#nav").innerHTML = [["today", "היום"], ["tasks", "משימות"], ["calendar", "לוח שנה"], ["album", "גלריה"]]
+  $("#nav").innerHTML = [["today", "היום"], ["tasks", "משימות"], ["calendar", "לוח שנה"], ["meds", "תרופות"], ["album", "גלריה"]]
     .map(([id, label]) => `<button data-do="tab" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ""}>${icon(id)}${label}</button>`).join("");
   newTile = -1;
   new Image().src = sceneUrl((state.scene + 1) % COUNT); // the next picture is ready when it is needed
@@ -230,7 +237,7 @@ function drawSheet() {
     <label class="switch"><span>כל יום, עד שזה נגמר</span><input id="r-daily" type="checkbox" role="switch" ${r.daily ? "checked" : ""}></label>
     <button type="button" class="soft" data-form="calendar">${icon("date")}להוסיף ליומן של הטלפון</button>
     <p class="hint">היומן מזכיר גם כשהאפליקציה סגורה. תזכורת יומית נכנסת אליו ל-14 ימים.</p></div>` : "";
-  sheet.innerHTML = `<form novalidate><div class="row"><h2>${draft.isNew ? "משימה חדשה" : "עריכת משימה"}</h2><button type="button" class="round" data-form="close" aria-label="סגירה">${icon("close")}</button></div>
+  sheet.innerHTML = `<form id="task-form" novalidate><div class="row"><h2>${draft.isNew ? "משימה חדשה" : "עריכת משימה"}</h2><button type="button" class="round" data-form="close" aria-label="סגירה">${icon("close")}</button></div>
     <label class="field"><span>מה צריך לעשות?</span><input id="title" maxlength="120" autocomplete="off" placeholder="למשל: להוציא רישיון נהיגה" value="${html(draft.title)}"></label><p class="error" id="error" role="alert"></p>
     <p class="cap">כמה זה חשוב?</p><div class="prio" role="radiogroup" aria-label="עדיפות">${[3, 2, 1].map((n) => `<button type="button" role="radio" aria-checked="${draft.priority === n}" class="p${n}" data-form="priority" data-n="${n}">${icon("flag" + n)}${PRIORITY[n]}</button>`).join("")}</div>
     <p class="cap">צעדים קטנים</p>${steps}
@@ -329,6 +336,7 @@ sheet.addEventListener("keydown", (e) => {
   FORM.add();
 });
 sheet.addEventListener("submit", (e) => {
+  if (e.target.id !== "task-form") return;
   e.preventDefault();
   if (!ready() || !store()) return;
   sheet.close();
@@ -364,6 +372,7 @@ const ACTIONS = {
     render();
   },
 };
+Object.assign(ACTIONS, meds.actions);
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-do]");
   if (b) ACTIONS[b.dataset.do](b.dataset);
