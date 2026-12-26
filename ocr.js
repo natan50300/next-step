@@ -45,6 +45,8 @@ async function recognize(canvas, onProgress, job) {
     logger: (m) => onProgress(m.status === "recognizing text" ? 0.4 + m.progress * 0.6 : m.progress * 0.4),
   });
   if (job.over) { job.worker.terminate(); return ""; }
+  // labels are scattered words, not a page: "sparse text" finds the small date line too
+  await job.worker.setParameters({ tessedit_pageseg_mode: "11" });
   return (await job.worker.recognize(canvas)).data.text;
 }
 /** Photo file in, { thumb, text } out. An empty thumb or text means that part did not work. */

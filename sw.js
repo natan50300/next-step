@@ -1,5 +1,5 @@
 // Network first, so an update arrives at once; the saved copy is for when there is no connection.
-const CACHE = "next-step-v4";
+const CACHE = "next-step-v5";
 const FILES = ["./", "index.html", "styles.css", "app.js", "logic.js", "scenes.js", "words.js", "meds.js", "meds-logic.js", "ocr.js", "manifest.json", "icon-192.png"];
 self.addEventListener("install", (e) => {
   self.skipWaiting();
