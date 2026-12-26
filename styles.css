@@ -232,3 +232,6 @@ label:focus-within.big, label:focus-within.soft, .retake:focus-within { outline:
 .stepper > div { display: flex; align-items: center; gap: 14px; }
 .stepper output { min-width: 32px; text-align: center; font-size: 22px; font-weight: 800; }
 .stepper .round { font-size: 24px; font-weight: 600; color: var(--p3); }
+
+.med-flow .or { text-align: center; color: var(--soft); font-size: 15px; margin: 4px 0 -4px; }
+.empty .soft { margin-top: 10px; }

@@ -45,7 +45,7 @@ export function medicines({ state, save, render, toast, undoable, icon, html, to
   function view() {
     const { meds, people } = state();
     const head = `<header class="row"><h1>ארון התרופות</h1><button class="add" data-do="med-add" aria-label="תרופה חדשה">${icon("plus")}</button></header>`;
-    if (!meds.length) return `${head}<section class="empty">${BOTTLE}<p>מצלמים תרופה, והאפליקציה זוכרת עד מתי היא טובה.</p><button class="big" data-do="med-add">${icon("camera")}לצלם תרופה</button></section>`;
+    if (!meds.length) return `${head}<section class="empty">${BOTTLE}<p>מצלמים תרופה, והאפליקציה זוכרת עד מתי היא טובה.</p><button class="big" data-do="med-add">${icon("camera")}לצלם תרופה</button><button class="soft" data-do="med-add" data-manual="1">${icon("pen")}להקליד ביד</button></section>`;
     if (!people.includes(filter)) filter = "";
     const packs = meds.reduce((n, m) => n + m.count, 0);
     const shown = meds.filter((m) => !filter || m.who === filter).map((m) => ({ m, s: medStatus(m, today()) }))
@@ -69,21 +69,21 @@ export function medicines({ state, save, render, toast, undoable, icon, html, to
   // ---- the sheet: choosing a photo, reading it, the form
   const fileInput = (camera) => `<input class="file" type="file" accept="image/*" ${camera ? 'capture="environment"' : ""} data-file>`;
   const top = (title) => `<div class="row"><h2>${title}</h2><button type="button" class="round" data-med="close" aria-label="סגירה">${icon("close")}</button></div>`;
-  function start(m) {
+  function start(m, manual) {
     run++;
     draft = m ? { ...m, isOpen: !!m.opened, thumb: (m.photo && photos[m.id]) || "" }
       : { id: newId(), name: "", who: filter || state().people[0], expiry: "", opened: "", afterOpen: 0, count: 1, note: "", added: today(), isOpen: false, thumb: "", isNew: true };
     draft.marks = {};
     draft.custom = !AFTER.some(([n]) => n === draft.afterOpen);
-    if (m) drawForm(); else drawChooser();
+    if (m || manual) drawForm(); else drawChooser();
     sheet.showModal();
     sheet.scrollTop = 0;
-    sheet.focus();
+    (manual ? $("#m-name") : sheet).focus();
   }
   function drawChooser() {
     sheet.innerHTML = `<div class="med-flow">${top("תרופה חדשה")}<p class="line">מצלמים מקרוב את הצד שכתובים בו השם והתאריך.</p>
       <label class="big">${icon("camera")}לצלם את התרופה${fileInput(true)}</label><label class="soft">${icon("album")}לבחור מהגלריה${fileInput(false)}</label>
-      <button type="button" class="quiet" data-med="manual">להוסיף בלי תמונה</button></div>`;
+      <p class="or">או</p><button type="button" class="soft" data-med="manual">${icon("pen")}להקליד ביד, בלי תמונה</button></div>`;
   }
   async function read(file) {
     readForm();
@@ -224,7 +224,7 @@ export function medicines({ state, save, render, toast, undoable, icon, html, to
 
   const find = (id) => state().meds.find((m) => m.id === id);
   const actions = {
-    "med-add": () => start(),
+    "med-add": (d) => start(null, d.manual),
     "med-edit": (d) => start(find(d.id)),
     "med-who": (d) => { filter = state().people[d.n] ?? ""; render(); },
     "med-opened": (d) => {
